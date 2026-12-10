@@ -1,6 +1,6 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use cedar_policy::{EntityUid, Schema, SchemaWarning};
+use cedar_policy::{EntityTypeName, EntityUid, Schema, SchemaWarning};
 use magnus::{
     function, method, value::Lazy, Error, IntoValue, Module, Object, RArray, RClass, RModule, Ruby,
     Value,
@@ -57,6 +57,10 @@ impl RSchema {
     fn action_groups(ruby: &Ruby, rb_self: &Self) -> RArray {
         euid_array(ruby, rb_self.schema.action_groups())
     }
+
+    fn entity_types(ruby: &Ruby, rb_self: &Self) -> RArray {
+        type_array(ruby, rb_self.schema.entity_types())
+    }
 }
 
 /// Cedar keeps entity IDs in hash maps and sets, so they are sorted to read the same each time.
@@ -69,6 +73,12 @@ fn sorted<'a>(uids: impl Iterator<Item = &'a EntityUid>) -> impl Iterator<Item =
     uids.map(|uid| ((uid.type_name().to_string(), uid.id().unescaped()), uid))
         .collect::<BTreeMap<_, _>>()
         .into_values()
+}
+
+/// Entity type names, sorted as `euid_array` sorts, since Cedar keeps them in hash maps and sets.
+fn type_array<'a>(ruby: &Ruby, types: impl Iterator<Item = &'a EntityTypeName>) -> RArray {
+    let types: BTreeSet<_> = types.map(ToString::to_string).collect();
+    ruby.ary_from_iter(types)
 }
 
 impl<'a> From<&'a RSchema> for &'a Schema {
@@ -96,6 +106,7 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_method("warnings", method!(RSchema::warnings, 0))?;
     class.define_method("actions", method!(RSchema::actions, 0))?;
     class.define_method("action_groups", method!(RSchema::action_groups, 0))?;
+    class.define_method("entity_types", method!(RSchema::entity_types, 0))?;
 
     Ok(())
 }

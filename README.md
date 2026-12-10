@@ -204,11 +204,12 @@ SCHEMA
 
 Both raise `CedarPolicy::SchemaError` when the schema is invalid, whether its syntax is wrong or it refers to an undeclared type.
 
-Read what the schema declares: the actions, and the action groups among them, which are the actions that others are in. Each list is sorted, so it reads the same each time.
+Read what the schema declares: the actions, the action groups among them, which are the actions that others are in, and the entity types. Each list is sorted, so it reads the same each time.
 
 ```ruby
 schema.actions       # => [Action::"AdminActions", Action::"delete", Action::"view"]
 schema.action_groups # => [Action::"AdminActions"]
+schema.entity_types  # => ["Image", "User"]
 ```
 
 A Cedar schema may still declare a name that shadows another, such as an entity named after a builtin type. Cedar accepts it and reports a warning.

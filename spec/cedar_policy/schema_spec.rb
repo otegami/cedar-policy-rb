@@ -79,6 +79,8 @@ RSpec.describe CedarPolicy::Schema do
                                            CedarPolicy::EntityUid.new("Action", "kcom_staff:credit")
                                          ])
     end
+
+    it { expect(schema.entity_types).to eq(%w[Billing::Invoice Doc Folder Group User]) }
   end
 
   describe ".from_json" do
