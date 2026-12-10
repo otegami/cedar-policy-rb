@@ -47,6 +47,40 @@ RSpec.describe CedarPolicy::Schema do
     end
   end
 
+  describe "the declarations" do
+    subject(:schema) { CedarPolicy::Schema.new(text) }
+
+    let(:text) do
+      <<~SCHEMA
+        entity Group enum ["admin", "credit"];
+        entity User in [Group];
+        entity Doc, Folder;
+        action "kcom_staff:admin";
+        action "kcom_staff:credit" in ["kcom_staff:admin"];
+        action grant, revoke in ["kcom_staff:credit"]
+          appliesTo { principal: [User, Group], resource: [Folder, Doc] };
+        namespace Billing { entity Invoice; action pay appliesTo { principal: Invoice, resource: Invoice }; }
+      SCHEMA
+    end
+
+    it "lists the actions, action groups included, sorted" do
+      expect(schema.actions).to eq([
+                                     CedarPolicy::EntityUid.new("Action", "grant"),
+                                     CedarPolicy::EntityUid.new("Action", "kcom_staff:admin"),
+                                     CedarPolicy::EntityUid.new("Action", "kcom_staff:credit"),
+                                     CedarPolicy::EntityUid.new("Action", "revoke"),
+                                     CedarPolicy::EntityUid.new("Billing::Action", "pay")
+                                   ])
+    end
+
+    it "lists the action groups, the actions that others are in" do
+      expect(schema.action_groups).to eq([
+                                           CedarPolicy::EntityUid.new("Action", "kcom_staff:admin"),
+                                           CedarPolicy::EntityUid.new("Action", "kcom_staff:credit")
+                                         ])
+    end
+  end
+
   describe ".from_json" do
     subject(:schema) { CedarPolicy::Schema.from_json(json) }
 

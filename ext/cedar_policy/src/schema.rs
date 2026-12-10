@@ -1,10 +1,15 @@
-use cedar_policy::{Schema, SchemaWarning};
+use std::collections::BTreeMap;
+
+use cedar_policy::{EntityUid, Schema, SchemaWarning};
 use magnus::{
     function, method, value::Lazy, Error, IntoValue, Module, Object, RArray, RClass, RModule, Ruby,
     Value,
 };
 
-use crate::{error::SCHEMA_ERROR, stack::with_parser_stack, utils::new_diagnostic, CEDAR_POLICY};
+use crate::{
+    entity_uid::to_euid_value, error::SCHEMA_ERROR, stack::with_parser_stack,
+    utils::new_diagnostic, CEDAR_POLICY,
+};
 
 static SCHEMA_WARNING: Lazy<RClass> = Lazy::new(|ruby| {
     ruby.get_inner(&CEDAR_POLICY)
@@ -44,6 +49,26 @@ impl RSchema {
     fn warnings(ruby: &Ruby, rb_self: &Self) -> RArray {
         ruby.ary_from_iter(rb_self.warnings.iter().map(SchemaWarningWrapper))
     }
+
+    fn actions(ruby: &Ruby, rb_self: &Self) -> RArray {
+        euid_array(ruby, rb_self.schema.actions())
+    }
+
+    fn action_groups(ruby: &Ruby, rb_self: &Self) -> RArray {
+        euid_array(ruby, rb_self.schema.action_groups())
+    }
+}
+
+/// Cedar keeps entity IDs in hash maps and sets, so they are sorted to read the same each time.
+fn euid_array<'a>(ruby: &Ruby, uids: impl Iterator<Item = &'a EntityUid>) -> RArray {
+    ruby.ary_from_iter(sorted(uids).map(to_euid_value))
+}
+
+/// Entity IDs by their type and then their ID, as they read.
+fn sorted<'a>(uids: impl Iterator<Item = &'a EntityUid>) -> impl Iterator<Item = &'a EntityUid> {
+    uids.map(|uid| ((uid.type_name().to_string(), uid.id().unescaped()), uid))
+        .collect::<BTreeMap<_, _>>()
+        .into_values()
 }
 
 impl<'a> From<&'a RSchema> for &'a Schema {
@@ -69,6 +94,8 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_singleton_method("new", function!(RSchema::new, 1))?;
     class.define_singleton_method("from_json", function!(RSchema::from_json, 1))?;
     class.define_method("warnings", method!(RSchema::warnings, 0))?;
+    class.define_method("actions", method!(RSchema::actions, 0))?;
+    class.define_method("action_groups", method!(RSchema::action_groups, 0))?;
 
     Ok(())
 }
