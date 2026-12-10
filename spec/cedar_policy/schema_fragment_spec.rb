@@ -74,6 +74,10 @@ RSpec.describe CedarPolicy::SchemaFragment do
     end
   end
 
+  describe "#namespaces" do
+    it("answers the empty namespace as nil") { expect(fragment.namespaces).to contain_exactly(nil, "Staff") }
+  end
+
   describe "#to_cedar" do
     it "writes the fragment back as Cedar text that reads the same" do
       written = CedarPolicy::SchemaFragment.new(fragment.to_cedar)

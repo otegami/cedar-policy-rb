@@ -37,6 +37,14 @@ impl RSchemaFragment {
         ruby.ary_from_iter(rb_self.warnings.iter().map(SchemaWarningWrapper))
     }
 
+    /// The namespaces the fragment declares, with `nil` for the empty one.
+    fn namespaces(&self) -> Vec<Option<String>> {
+        self.fragment
+            .namespaces()
+            .map(|namespace| namespace.map(|namespace| namespace.to_string()))
+            .collect()
+    }
+
     fn to_cedar(ruby: &Ruby, rb_self: &Self) -> Result<String, Error> {
         with_parser_stack(|| rb_self.fragment.to_cedarschema().map_err(|e| e.to_string()))
             .map_err(|message| Error::new(ruby.get_inner(&SCHEMA_ERROR), message))
@@ -63,6 +71,7 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     json::include_serializable(ruby, class)?;
     class.define_method("as_json", method!(RSchemaFragment::as_json, -1))?;
     class.define_method("warnings", method!(RSchemaFragment::warnings, 0))?;
+    class.define_method("namespaces", method!(RSchemaFragment::namespaces, 0))?;
     class.define_method("to_cedar", method!(RSchemaFragment::to_cedar, 0))?;
     // Also named after Cedar's Rust API.
     class.define_method("to_cedarschema", method!(RSchemaFragment::to_cedar, 0))?;

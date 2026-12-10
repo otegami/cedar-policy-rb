@@ -275,6 +275,12 @@ json = fragment.to_json # => "{\"Staff\":{\"entityTypes\":{...},\"actions\":{...
 CedarPolicy::SchemaFragment.from_json(json).to_cedar == fragment.to_cedar # => true
 ```
 
+List the namespaces a fragment declares with `#namespaces`, with `nil` for the empty one.
+
+```ruby
+fragment.namespaces # => ["Staff"]
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.
