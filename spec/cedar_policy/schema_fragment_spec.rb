@@ -82,6 +82,12 @@ RSpec.describe CedarPolicy::SchemaFragment do
   describe "the annotations" do
     it { expect(fragment.namespace_annotations("Staff")).to eq("doc" => "Who works on Kutikomi") }
     it { expect(fragment.entity_type_annotations("Group", namespace: "Staff")).to eq("doc" => "What a member can do") }
+    it {
+      expect(fragment.common_type_annotations("Reach", namespace: "Staff")).to eq("doc" => "Where a policy reaches")
+    }
+    it {
+      expect(fragment.action_annotations("grant", namespace: "Staff")).to eq("doc" => "Grant credits", "audited" => "")
+    }
 
     it("answers an empty Hash for a declaration without any") do
       expect(fragment.entity_type_annotations("Company")).to eq({})
@@ -95,6 +101,9 @@ RSpec.describe CedarPolicy::SchemaFragment do
       expect(fragment.entity_type_annotations("Company", namespace: nil)).to eq({})
     end
 
+    it("answers nil for a name not declared") {
+      expect(fragment.action_annotations("revoke", namespace: "Staff")).to be_nil
+    }
     it("answers nil for a namespace not declared") { expect(fragment.namespace_annotations("Billing")).to be_nil }
 
     context "when a name cannot be a namespace" do

@@ -296,6 +296,12 @@ fragment.entity_type_annotations("User", namespace: "Staff")  # => {}
 fragment.entity_type_annotations("Group")                     # => nil, as the empty namespace declares none
 ```
 
+Read those of a common type with `#common_type_annotations`, and those of an action with `#action_annotations`, the same way.
+
+```ruby
+fragment.action_annotations("grant", namespace: "Staff") # => {"doc" => "Grant credits"}
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.

@@ -1,6 +1,6 @@
 use std::collections::BTreeMap;
 
-use cedar_policy::{EntityNamespace, SchemaFragment, SchemaWarning};
+use cedar_policy::{EntityId, EntityNamespace, SchemaFragment, SchemaWarning};
 use magnus::{
     function, method,
     scan_args::{get_kwargs, scan_args},
@@ -92,6 +92,30 @@ impl RSchemaFragment {
             .entity_type_annotations(namespace, &name)
             .map(collect_annotations))
     }
+
+    fn common_type_annotations(
+        ruby: &Ruby,
+        rb_self: &Self,
+        args: &[Value],
+    ) -> Result<Option<BTreeMap<String, String>>, Error> {
+        let (name, namespace) = name_in_namespace(ruby, args)?;
+        Ok(rb_self
+            .fragment
+            .common_type_annotations(namespace, &name)
+            .map(collect_annotations))
+    }
+
+    fn action_annotations(
+        ruby: &Ruby,
+        rb_self: &Self,
+        args: &[Value],
+    ) -> Result<Option<BTreeMap<String, String>>, Error> {
+        let (id, namespace) = name_in_namespace(ruby, args)?;
+        Ok(rb_self
+            .fragment
+            .action_annotations(namespace, &EntityId::new(id))
+            .map(collect_annotations))
+    }
 }
 
 impl From<&RSchemaFragment> for SchemaFragment {
@@ -155,6 +179,14 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_method(
         "entity_type_annotations",
         method!(RSchemaFragment::entity_type_annotations, -1),
+    )?;
+    class.define_method(
+        "common_type_annotations",
+        method!(RSchemaFragment::common_type_annotations, -1),
+    )?;
+    class.define_method(
+        "action_annotations",
+        method!(RSchemaFragment::action_annotations, -1),
     )?;
 
     Ok(())
