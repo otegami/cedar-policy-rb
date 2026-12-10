@@ -268,6 +268,13 @@ actions = CedarPolicy::SchemaFragment.new(File.read("schema/actions.cedarschema"
 schema = CedarPolicy::Schema.from_fragments([entities, actions])
 ```
 
+A fragment also reads and writes the JSON schema format: `.from_json` reads it, and `#as_json` and `#to_json` write it, raising `CedarPolicy::SchemaError` when Cedar cannot write the fragment.
+
+```ruby
+json = fragment.to_json # => "{\"Staff\":{\"entityTypes\":{...},\"actions\":{...},\"annotations\":{...}}}"
+CedarPolicy::SchemaFragment.from_json(json).to_cedar == fragment.to_cedar # => true
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.

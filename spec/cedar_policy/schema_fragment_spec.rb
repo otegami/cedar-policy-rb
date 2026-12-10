@@ -59,6 +59,21 @@ RSpec.describe CedarPolicy::SchemaFragment do
     end
   end
 
+  describe ".from_json" do
+    subject(:fragment) { CedarPolicy::SchemaFragment.from_json(json) }
+
+    let(:json) { JSON.generate({ "" => { entityTypes: { User: { annotations: { doc: "A user" } } }, actions: {} } }) }
+
+    it { is_expected.to have_attributes(warnings: []) }
+    it { expect(fragment.to_cedar).to include('@doc("A user")') }
+
+    context "when the JSON is invalid" do
+      let(:json) { "{" }
+
+      it { expect { fragment }.to raise_error(CedarPolicy::SchemaError) }
+    end
+  end
+
   describe "#to_cedar" do
     it "writes the fragment back as Cedar text that reads the same" do
       written = CedarPolicy::SchemaFragment.new(fragment.to_cedar)
@@ -67,5 +82,14 @@ RSpec.describe CedarPolicy::SchemaFragment do
 
     it { expect(fragment.to_cedar).to include('@doc("Grant credits")', "@audited") }
     it("is also named after Cedar's Rust API") { expect(fragment.to_cedarschema).to eq(fragment.to_cedar) }
+  end
+
+  describe "#as_json" do
+    it("writes the JSON schema format") { expect(fragment.as_json).to include("Staff", "") }
+
+    it "reads back with .from_json" do
+      written = CedarPolicy::SchemaFragment.from_json(fragment.to_json)
+      expect(written.to_cedar).to eq(fragment.to_cedar)
+    end
   end
 end
