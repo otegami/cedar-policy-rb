@@ -66,6 +66,7 @@ RSpec.describe CedarPolicy::SchemaFragment do
 
     it { is_expected.to have_attributes(warnings: []) }
     it { expect(fragment.to_cedar).to include('@doc("A user")') }
+    it { expect(fragment.entity_type_annotations("User")).to eq("doc" => "A user") }
 
     context "when the JSON is invalid" do
       let(:json) { "{" }
@@ -80,12 +81,38 @@ RSpec.describe CedarPolicy::SchemaFragment do
 
   describe "the annotations" do
     it { expect(fragment.namespace_annotations("Staff")).to eq("doc" => "Who works on Kutikomi") }
+    it { expect(fragment.entity_type_annotations("Group", namespace: "Staff")).to eq("doc" => "What a member can do") }
+
+    it("answers an empty Hash for a declaration without any") do
+      expect(fragment.entity_type_annotations("Company")).to eq({})
+    end
+
+    it("looks a name up in the empty namespace by default") do
+      expect(fragment.entity_type_annotations("Group")).to be_nil
+    end
+
+    it("takes nil for the empty namespace") do
+      expect(fragment.entity_type_annotations("Company", namespace: nil)).to eq({})
+    end
+
     it("answers nil for a namespace not declared") { expect(fragment.namespace_annotations("Billing")).to be_nil }
 
     context "when a name cannot be a namespace" do
       it do
         expect { fragment.namespace_annotations("not a name") }
           .to raise_error(CedarPolicy::ParseError, /unexpected token/)
+      end
+
+      it do
+        expect { fragment.entity_type_annotations("Group", namespace: "not a name") }
+          .to raise_error(CedarPolicy::ParseError, /unexpected token/)
+      end
+    end
+
+    context "when a keyword is unknown" do
+      it do
+        expect { fragment.entity_type_annotations("Group", in: "Staff") }
+          .to raise_error(ArgumentError, /unknown keyword/)
       end
     end
   end

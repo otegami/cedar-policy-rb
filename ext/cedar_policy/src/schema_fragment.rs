@@ -1,7 +1,11 @@
 use std::collections::BTreeMap;
 
 use cedar_policy::{EntityNamespace, SchemaFragment, SchemaWarning};
-use magnus::{function, method, Error, Module, Object, RArray, RModule, Ruby, Value};
+use magnus::{
+    function, method,
+    scan_args::{get_kwargs, scan_args},
+    Error, Module, Object, RArray, RHash, RModule, Ruby, Value,
+};
 
 use crate::{
     error::{PARSE_ERROR, SCHEMA_ERROR},
@@ -76,12 +80,43 @@ impl RSchemaFragment {
             .namespace_annotations(namespace)
             .map(collect_annotations))
     }
+
+    fn entity_type_annotations(
+        ruby: &Ruby,
+        rb_self: &Self,
+        args: &[Value],
+    ) -> Result<Option<BTreeMap<String, String>>, Error> {
+        let (name, namespace) = name_in_namespace(ruby, args)?;
+        Ok(rb_self
+            .fragment
+            .entity_type_annotations(namespace, &name)
+            .map(collect_annotations))
+    }
 }
 
 impl From<&RSchemaFragment> for SchemaFragment {
     fn from(fragment: &RSchemaFragment) -> Self {
         fragment.fragment.clone()
     }
+}
+
+/// Reads `(name, namespace: nil)`, the way each declaration's annotations are looked up;
+/// `None` stands for the empty namespace.
+fn name_in_namespace(
+    ruby: &Ruby,
+    args: &[Value],
+) -> Result<(String, Option<EntityNamespace>), Error> {
+    let args = scan_args::<(String,), (), (), (), RHash, ()>(args)?;
+    let (name,) = args.required;
+    let kwargs =
+        get_kwargs::<_, (), (Option<Option<String>>,), ()>(args.keywords, &[], &["namespace"])?;
+    let namespace = kwargs
+        .optional
+        .0
+        .flatten()
+        .map(|namespace| parse_namespace(ruby, &namespace))
+        .transpose()?;
+    Ok((name, namespace))
 }
 
 /// Cedar takes a namespace already parsed, so a name that cannot be one fails to parse.
@@ -116,6 +151,10 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_method(
         "namespace_annotations",
         method!(RSchemaFragment::namespace_annotations, 1),
+    )?;
+    class.define_method(
+        "entity_type_annotations",
+        method!(RSchemaFragment::entity_type_annotations, -1),
     )?;
 
     Ok(())

@@ -288,6 +288,14 @@ fragment.namespace_annotations("Staff")   # => {"doc" => "Who works here"}
 fragment.namespace_annotations("Billing") # => nil
 ```
 
+Read the annotations of an entity type with `#entity_type_annotations`. A name is looked up in the empty namespace unless `namespace:` names another.
+
+```ruby
+fragment.entity_type_annotations("Group", namespace: "Staff") # => {"doc" => "What a member can do"}
+fragment.entity_type_annotations("User", namespace: "Staff")  # => {}
+fragment.entity_type_annotations("Group")                     # => nil, as the empty namespace declares none
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.
