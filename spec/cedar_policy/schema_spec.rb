@@ -63,6 +63,8 @@ RSpec.describe CedarPolicy::Schema do
       SCHEMA
     end
 
+    let(:grant) { CedarPolicy::EntityUid.new("Action", "grant") }
+
     it "lists the actions, action groups included, sorted" do
       expect(schema.actions).to eq([
                                      CedarPolicy::EntityUid.new("Action", "grant"),
@@ -81,6 +83,27 @@ RSpec.describe CedarPolicy::Schema do
     end
 
     it { expect(schema.entity_types).to eq(%w[Billing::Invoice Doc Folder Group User]) }
+    it { expect(schema.principals_for_action(grant)).to eq(%w[Group User]) }
+    it { expect(schema.resources_for_action(grant)).to eq(%w[Doc Folder]) }
+    it { expect(schema.principals_for_action({ type: "Billing::Action", id: "pay" })).to eq(%w[Billing::Invoice]) }
+
+    context "when the action applies to nothing" do
+      let(:group) { CedarPolicy::EntityUid.new("Action", "kcom_staff:admin") }
+
+      it { expect(schema.principals_for_action(group)).to eq([]) }
+      it { expect(schema.resources_for_action(group)).to eq([]) }
+    end
+
+    context "when the schema does not declare the action" do
+      let(:action) { CedarPolicy::EntityUid.new("Action", "delete") }
+
+      it { expect(schema.principals_for_action(action)).to be_nil }
+      it { expect(schema.resources_for_action(action)).to be_nil }
+    end
+
+    context "when the action is not an entity ID" do
+      it { expect { schema.principals_for_action("grant") }.to raise_error(ArgumentError, /into EntityUid/) }
+    end
   end
 
   describe ".from_json" do

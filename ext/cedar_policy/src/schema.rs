@@ -7,8 +7,11 @@ use magnus::{
 };
 
 use crate::{
-    entity_uid::to_euid_value, error::SCHEMA_ERROR, stack::with_parser_stack,
-    utils::new_diagnostic, CEDAR_POLICY,
+    entity_uid::{to_euid_value, EntityUidWrapper},
+    error::SCHEMA_ERROR,
+    stack::with_parser_stack,
+    utils::new_diagnostic,
+    CEDAR_POLICY,
 };
 
 static SCHEMA_WARNING: Lazy<RClass> = Lazy::new(|ruby| {
@@ -61,6 +64,30 @@ impl RSchema {
     fn entity_types(ruby: &Ruby, rb_self: &Self) -> RArray {
         type_array(ruby, rb_self.schema.entity_types())
     }
+
+    fn principals_for_action(
+        ruby: &Ruby,
+        rb_self: &Self,
+        action: EntityUidWrapper,
+    ) -> Option<RArray> {
+        let action: EntityUid = action.into();
+        rb_self
+            .schema
+            .principals_for_action(&action)
+            .map(|types| type_array(ruby, types))
+    }
+
+    fn resources_for_action(
+        ruby: &Ruby,
+        rb_self: &Self,
+        action: EntityUidWrapper,
+    ) -> Option<RArray> {
+        let action: EntityUid = action.into();
+        rb_self
+            .schema
+            .resources_for_action(&action)
+            .map(|types| type_array(ruby, types))
+    }
 }
 
 /// Cedar keeps entity IDs in hash maps and sets, so they are sorted to read the same each time.
@@ -107,6 +134,14 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_method("actions", method!(RSchema::actions, 0))?;
     class.define_method("action_groups", method!(RSchema::action_groups, 0))?;
     class.define_method("entity_types", method!(RSchema::entity_types, 0))?;
+    class.define_method(
+        "principals_for_action",
+        method!(RSchema::principals_for_action, 1),
+    )?;
+    class.define_method(
+        "resources_for_action",
+        method!(RSchema::resources_for_action, 1),
+    )?;
 
     Ok(())
 }

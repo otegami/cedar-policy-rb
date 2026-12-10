@@ -212,6 +212,14 @@ schema.action_groups # => [Action::"AdminActions"]
 schema.entity_types  # => ["Image", "User"]
 ```
 
+Read the entity types an action applies to, as its principal and as its resource. Both answer `nil` for an action the schema does not declare, and an empty list for one that applies to nothing, such as an action group without `appliesTo`.
+
+```ruby
+schema.principals_for_action(CedarPolicy::EntityUid.new("Action", "view")) # => ["User"]
+schema.resources_for_action({ type: "Action", id: "view" })                # => ["Image"]
+schema.principals_for_action({ type: "Action", id: "AdminActions" })       # => []
+```
+
 A Cedar schema may still declare a name that shadows another, such as an entity named after a builtin type. Cedar accepts it and reports a warning.
 
 ```ruby
