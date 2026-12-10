@@ -1,0 +1,71 @@
+# frozen_string_literal: true
+
+RSpec.describe CedarPolicy::SchemaFragment do
+  subject(:fragment) { CedarPolicy::SchemaFragment.new(text) }
+
+  let(:text) do
+    <<~SCHEMA
+      @doc("Who works on Kutikomi")
+      namespace Staff {
+        @doc("What a member can do")
+        entity Group enum ["admin", "credit"];
+        entity User in [Group];
+        @doc("Where a policy reaches")
+        type Reach = { reach: String };
+        @doc("Grant credits")
+        @audited
+        action grant appliesTo { principal: User, resource: Company, context: Reach };
+      }
+      entity Company;
+    SCHEMA
+  end
+
+  describe ".new" do
+    it { is_expected.to be_a(CedarPolicy::SchemaFragment) }
+    it { is_expected.to have_attributes(warnings: []) }
+
+    context "when the fragment refers to a type another fragment declares" do
+      let(:text) { "action grant appliesTo { principal: User, resource: Company };" }
+
+      it { is_expected.to be_a(CedarPolicy::SchemaFragment) }
+    end
+
+    context "when a name shadows a builtin" do
+      let(:text) { "entity decimal;" }
+
+      it "returns the warning" do
+        expect(fragment.warnings).to contain_exactly(
+          an_instance_of(CedarPolicy::SchemaWarning).and(have_attributes(message: /`decimal` shadows a builtin/))
+        )
+      end
+    end
+
+    context "when the fragment does not parse" do
+      let(:text) { "entity" }
+
+      it { expect { fragment }.to raise_error(CedarPolicy::SchemaError, /error parsing schema/) }
+    end
+
+    context "when the fragment is not a String" do
+      let(:text) { 1 }
+
+      it { expect { fragment }.to raise_error(TypeError, /into String/) }
+    end
+
+    context "when a deeply nested fragment is parsed inside a Fiber" do
+      let(:text) { "entity User { a: #{"{ a: " * 200}Long#{" }" * 200} };" }
+
+      it { expect(Fiber.new { fragment }.resume).to be_a(CedarPolicy::SchemaFragment) }
+    end
+  end
+
+  describe "#to_cedar" do
+    it "writes the fragment back as Cedar text that reads the same" do
+      written = CedarPolicy::SchemaFragment.new(fragment.to_cedar)
+      expect(written.to_cedar).to eq(fragment.to_cedar)
+    end
+
+    it { expect(fragment.to_cedar).to include('@doc("Grant credits")', "@audited") }
+    it("is also named after Cedar's Rust API") { expect(fragment.to_cedarschema).to eq(fragment.to_cedar) }
+  end
+end

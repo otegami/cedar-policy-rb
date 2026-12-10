@@ -143,7 +143,7 @@ impl<'a> From<&'a RSchema> for &'a Schema {
     }
 }
 
-struct SchemaWarningWrapper<'a>(&'a SchemaWarning);
+pub struct SchemaWarningWrapper<'a>(pub &'a SchemaWarning);
 
 impl IntoValue for SchemaWarningWrapper<'_> {
     fn into_value_with(self, handle: &Ruby) -> Value {

@@ -237,6 +237,29 @@ CedarPolicy::Schema.new("entity decimal;").warnings.map(&:message)
 # => ["The name `decimal` shadows a builtin Cedar name. You'll have to refer to the builtin as `__cedar::decimal`."]
 ```
 
+### SchemaFragment
+
+A schema fragment is a part of a schema, such as one file of a schema split into several. It may refer to types another fragment declares, so Cedar does not resolve its types on its own. A fragment that does not parse raises `CedarPolicy::SchemaError` on its own, which tells the file it came from. Like a `Schema`, a fragment reports warnings by `#warnings`.
+
+```ruby
+fragment = CedarPolicy::SchemaFragment.new(<<~SCHEMA)
+  @doc("Who works here")
+  namespace Staff {
+    @doc("What a member can do")
+    entity Group enum ["admin", "credit"];
+    entity User in [Group];
+    @doc("Grant credits")
+    action grant appliesTo { principal: User, resource: User };
+  }
+SCHEMA
+```
+
+Write a fragment back as Cedar text with `#to_cedar`, also named `#to_cedarschema` after Cedar's Rust API. It raises `CedarPolicy::SchemaError` when Cedar cannot write the fragment.
+
+```ruby
+fragment.to_cedar # => "@doc(\"Who works here\")\nnamespace Staff {\n..."
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.

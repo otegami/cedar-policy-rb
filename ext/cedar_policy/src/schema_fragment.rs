@@ -1,0 +1,45 @@
+use cedar_policy::{SchemaFragment, SchemaWarning};
+use magnus::{function, method, Error, Module, Object, RArray, RModule, Ruby};
+
+use crate::{error::SCHEMA_ERROR, schema::SchemaWarningWrapper, stack::with_parser_stack};
+
+/// A part of a schema, which may refer to types another part declares.
+#[magnus::wrap(class = "CedarPolicy::SchemaFragment")]
+pub struct RSchemaFragment {
+    fragment: SchemaFragment,
+    warnings: Vec<SchemaWarning>,
+}
+
+impl RSchemaFragment {
+    fn new(ruby: &Ruby, source: String) -> Result<Self, Error> {
+        with_parser_stack(|| {
+            SchemaFragment::from_cedarschema_str(&source)
+                .map(|(fragment, warnings)| Self {
+                    fragment,
+                    warnings: warnings.collect(),
+                })
+                .map_err(|e| e.to_string())
+        })
+        .map_err(|message| Error::new(ruby.get_inner(&SCHEMA_ERROR), message))
+    }
+
+    fn warnings(ruby: &Ruby, rb_self: &Self) -> RArray {
+        ruby.ary_from_iter(rb_self.warnings.iter().map(SchemaWarningWrapper))
+    }
+
+    fn to_cedar(ruby: &Ruby, rb_self: &Self) -> Result<String, Error> {
+        with_parser_stack(|| rb_self.fragment.to_cedarschema().map_err(|e| e.to_string()))
+            .map_err(|message| Error::new(ruby.get_inner(&SCHEMA_ERROR), message))
+    }
+}
+
+pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
+    let class = module.define_class("SchemaFragment", ruby.class_object())?;
+    class.define_singleton_method("new", function!(RSchemaFragment::new, 1))?;
+    class.define_method("warnings", method!(RSchemaFragment::warnings, 0))?;
+    class.define_method("to_cedar", method!(RSchemaFragment::to_cedar, 0))?;
+    // Also named after Cedar's Rust API.
+    class.define_method("to_cedarschema", method!(RSchemaFragment::to_cedar, 0))?;
+
+    Ok(())
+}

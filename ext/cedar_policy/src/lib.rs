@@ -13,6 +13,7 @@ mod policy_set;
 mod request;
 mod response;
 mod schema;
+mod schema_fragment;
 mod stack;
 mod template;
 mod utils;
@@ -34,6 +35,7 @@ fn init(ruby: &Ruby) -> Result<(), Error> {
     policy_set::init(ruby, &module)?;
     template::init(ruby)?;
     schema::init(ruby, &module)?;
+    schema_fragment::init(ruby, &module)?;
     validation_result::init(ruby, &module)?;
     validator::init(ruby, &module)?;
 
