@@ -106,6 +106,55 @@ RSpec.describe CedarPolicy::Schema do
     end
   end
 
+  describe "#action_entities" do
+    subject(:entities) { CedarPolicy::Schema.new(text).action_entities }
+
+    let(:text) do
+      <<~SCHEMA
+        entity User;
+        action "kcom_staff:admin", "kcom_staff:sales";
+        action "kcom_staff:credit" in ["kcom_staff:admin", "kcom_staff:sales"];
+        action "feature:credit:write" in ["kcom_staff:credit"];
+        action grant in ["feature:credit:write"] appliesTo { principal: User, resource: User };
+        action view appliesTo { principal: User, resource: User };
+      SCHEMA
+    end
+
+    let(:sales) { CedarPolicy::EntityUid.new("Action", "kcom_staff:sales") }
+    let(:grant) { CedarPolicy::EntityUid.new("Action", "grant") }
+
+    def action(id) = CedarPolicy::EntityUid.new("Action", id)
+
+    it { is_expected.to be_a(CedarPolicy::Entities) }
+    it { is_expected.to have_attributes(schema: nil) }
+
+    it "has an entity for each action, sorted" do
+      expect(entities.map(&:uid)).to eq(%w[feature:credit:write grant kcom_staff:admin kcom_staff:credit
+                                           kcom_staff:sales view].map { |id| action(id) })
+    end
+
+    it "makes every group an action is in a parent, those the groups are in included" do
+      expect(entities.find { |entity| entity.uid == grant }.parents).to contain_exactly(
+        action("feature:credit:write"), action("kcom_staff:credit"), action("kcom_staff:admin"), sales
+      )
+    end
+
+    it("leaves an action in no group without parents") do
+      expect(entities.find { |entity| entity.uid == action("view") }.parents).to be_empty
+    end
+
+    it "tells the actions a group holds" do
+      held = entities.select { |entity| entity.parents.include?(sales) }.map(&:uid)
+      expect(held).to eq([action("feature:credit:write"), grant, action("kcom_staff:credit")])
+    end
+
+    it "lets action in match a group without a schema" do
+      policy_set = CedarPolicy::PolicySet.new('permit(principal, action in Action::"kcom_staff:sales", resource);')
+      request = CedarPolicy::Request.new({ type: "User", id: "1" }, grant, { type: "User", id: "1" }, {})
+      expect(CedarPolicy::Authorizer.new.authorized?(request, policy_set, entities)).to be(true)
+    end
+  end
+
   describe ".from_json" do
     subject(:schema) { CedarPolicy::Schema.from_json(json) }
 

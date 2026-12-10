@@ -2,17 +2,24 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use cedar_policy::{EntityTypeName, EntityUid, Schema, SchemaWarning};
 use magnus::{
-    function, method, value::Lazy, Error, IntoValue, Module, Object, RArray, RClass, RModule, Ruby,
-    Value,
+    function, method,
+    value::{Lazy, ReprValue},
+    Error, IntoValue, KwArgs, Module, Object, RArray, RClass, RModule, Ruby, Value,
 };
 
 use crate::{
     entity_uid::{to_euid_value, EntityUidWrapper},
-    error::SCHEMA_ERROR,
+    error::{ENTITIES_ERROR, SCHEMA_ERROR},
     stack::with_parser_stack,
     utils::new_diagnostic,
     CEDAR_POLICY,
 };
+
+static ENTITY: Lazy<RClass> =
+    Lazy::new(|ruby| ruby.get_inner(&CEDAR_POLICY).const_get("Entity").unwrap());
+
+static ENTITIES: Lazy<RClass> =
+    Lazy::new(|ruby| ruby.get_inner(&CEDAR_POLICY).const_get("Entities").unwrap());
 
 static SCHEMA_WARNING: Lazy<RClass> = Lazy::new(|ruby| {
     ruby.get_inner(&CEDAR_POLICY)
@@ -63,6 +70,28 @@ impl RSchema {
 
     fn entity_types(ruby: &Ruby, rb_self: &Self) -> RArray {
         type_array(ruby, rb_self.schema.entity_types())
+    }
+
+    /// An entity for each action, whose parents are every action group it is in, those the
+    /// groups it is in are in included, as Cedar builds them for the authorizer.
+    fn action_entities(ruby: &Ruby, rb_self: &Self) -> Result<Value, Error> {
+        let entities = rb_self
+            .schema
+            .action_entities()
+            .map_err(|e| Error::new(ruby.get_inner(&ENTITIES_ERROR), e.to_string()))?;
+        let uids: Vec<EntityUid> = entities.iter().map(|entity| entity.uid()).collect();
+
+        let list = ruby.ary_new_capa(uids.len());
+        for uid in sorted(uids.iter()) {
+            let parents = euid_array(ruby, entities.ancestors(uid).into_iter().flatten());
+            let kwargs = ruby.hash_new();
+            kwargs.aset(ruby.to_symbol("parents"), parents)?;
+            let entity: Value = ruby
+                .get_inner(&ENTITY)
+                .funcall("new", (to_euid_value(uid), KwArgs(kwargs)))?;
+            list.push(entity)?;
+        }
+        ruby.get_inner(&ENTITIES).funcall("new", (list,))
     }
 
     fn principals_for_action(
@@ -134,6 +163,7 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_method("actions", method!(RSchema::actions, 0))?;
     class.define_method("action_groups", method!(RSchema::action_groups, 0))?;
     class.define_method("entity_types", method!(RSchema::entity_types, 0))?;
+    class.define_method("action_entities", method!(RSchema::action_entities, 0))?;
     class.define_method(
         "principals_for_action",
         method!(RSchema::principals_for_action, 1),

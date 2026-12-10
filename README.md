@@ -220,6 +220,16 @@ schema.resources_for_action({ type: "Action", id: "view" })                # => 
 schema.principals_for_action({ type: "Action", id: "AdminActions" })       # => []
 ```
 
+Read the action groups each action is in with `#action_entities`, which answers an `Entities` with an entity for each action, as Cedar builds them for the authorizer: the parents of an action are every group it is in, the groups those groups are in included. So the actions a group holds are those with the group among their parents:
+
+```ruby
+admin_actions = CedarPolicy::EntityUid.new("Action", "AdminActions")
+schema.action_entities.select { |action| action.parents.include?(admin_actions) }.map(&:uid)
+# => [Action::"delete", Action::"view"]
+```
+
+> `Entities` given a schema already hold its actions, so pass `#action_entities` where no schema is given, to let `action in` match a group.
+
 A Cedar schema may still declare a name that shadows another, such as an entity named after a builtin type. Cedar accepts it and reports a warning.
 
 ```ruby
