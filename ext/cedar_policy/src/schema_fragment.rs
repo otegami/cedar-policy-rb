@@ -1,7 +1,14 @@
-use cedar_policy::{SchemaFragment, SchemaWarning};
+use std::collections::BTreeMap;
+
+use cedar_policy::{EntityNamespace, SchemaFragment, SchemaWarning};
 use magnus::{function, method, Error, Module, Object, RArray, RModule, Ruby, Value};
 
-use crate::{error::SCHEMA_ERROR, json, schema::SchemaWarningWrapper, stack::with_parser_stack};
+use crate::{
+    error::{PARSE_ERROR, SCHEMA_ERROR},
+    json,
+    schema::SchemaWarningWrapper,
+    stack::with_parser_stack,
+};
 
 /// A part of a schema, which may refer to types another part declares.
 #[magnus::wrap(class = "CedarPolicy::SchemaFragment")]
@@ -56,12 +63,43 @@ impl RSchemaFragment {
                 .map_err(|message| Error::new(ruby.get_inner(&SCHEMA_ERROR), message))?;
         json::load(ruby, &json)
     }
+
+    // Cedar takes no annotations on the empty namespace, so a namespace must be named.
+    fn namespace_annotations(
+        ruby: &Ruby,
+        rb_self: &Self,
+        namespace: String,
+    ) -> Result<Option<BTreeMap<String, String>>, Error> {
+        let namespace = parse_namespace(ruby, &namespace)?;
+        Ok(rb_self
+            .fragment
+            .namespace_annotations(namespace)
+            .map(collect_annotations))
+    }
 }
 
 impl From<&RSchemaFragment> for SchemaFragment {
     fn from(fragment: &RSchemaFragment) -> Self {
         fragment.fragment.clone()
     }
+}
+
+/// Cedar takes a namespace already parsed, so a name that cannot be one fails to parse.
+fn parse_namespace(ruby: &Ruby, namespace: &str) -> Result<EntityNamespace, Error> {
+    with_parser_stack(|| {
+        namespace
+            .parse::<EntityNamespace>()
+            .map_err(|e| e.to_string())
+    })
+    .map_err(|message| Error::new(ruby.get_inner(&PARSE_ERROR), message))
+}
+
+fn collect_annotations<'a>(
+    annotations: impl Iterator<Item = (&'a str, &'a str)>,
+) -> BTreeMap<String, String> {
+    annotations
+        .map(|(key, value)| (key.to_string(), value.to_string()))
+        .collect()
 }
 
 pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
@@ -75,6 +113,10 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     class.define_method("to_cedar", method!(RSchemaFragment::to_cedar, 0))?;
     // Also named after Cedar's Rust API.
     class.define_method("to_cedarschema", method!(RSchemaFragment::to_cedar, 0))?;
+    class.define_method(
+        "namespace_annotations",
+        method!(RSchemaFragment::namespace_annotations, 1),
+    )?;
 
     Ok(())
 }

@@ -78,6 +78,18 @@ RSpec.describe CedarPolicy::SchemaFragment do
     it("answers the empty namespace as nil") { expect(fragment.namespaces).to contain_exactly(nil, "Staff") }
   end
 
+  describe "the annotations" do
+    it { expect(fragment.namespace_annotations("Staff")).to eq("doc" => "Who works on Kutikomi") }
+    it("answers nil for a namespace not declared") { expect(fragment.namespace_annotations("Billing")).to be_nil }
+
+    context "when a name cannot be a namespace" do
+      it do
+        expect { fragment.namespace_annotations("not a name") }
+          .to raise_error(CedarPolicy::ParseError, /unexpected token/)
+      end
+    end
+  end
+
   describe "#to_cedar" do
     it "writes the fragment back as Cedar text that reads the same" do
       written = CedarPolicy::SchemaFragment.new(fragment.to_cedar)

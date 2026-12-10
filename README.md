@@ -281,6 +281,13 @@ List the namespaces a fragment declares with `#namespaces`, with `nil` for the e
 fragment.namespaces # => ["Staff"]
 ```
 
+Unlike a `Schema`, a fragment keeps its declarations as written, so it reads their annotations. Each answers a `Hash`, empty for a declaration without any, or `nil` for one the fragment does not declare. A name that cannot be a namespace raises `CedarPolicy::ParseError`. Cedar takes no annotations on the empty namespace, so `#namespace_annotations` takes a name.
+
+```ruby
+fragment.namespace_annotations("Staff")   # => {"doc" => "Who works here"}
+fragment.namespace_annotations("Billing") # => nil
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.
