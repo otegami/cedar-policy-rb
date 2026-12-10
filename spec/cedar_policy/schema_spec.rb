@@ -47,6 +47,59 @@ RSpec.describe CedarPolicy::Schema do
     end
   end
 
+  describe ".from_fragments" do
+    subject(:schema) { CedarPolicy::Schema.from_fragments(fragments) }
+
+    let(:entities) { CedarPolicy::SchemaFragment.new("entity User; entity Company; type Reach = { reach: String };") }
+    let(:actions) do
+      CedarPolicy::SchemaFragment.new("action grant appliesTo { principal: User, resource: Company, context: Reach };")
+    end
+    let(:fragments) { [entities, actions] }
+
+    it("joins the fragments in one schema") { expect(schema.entity_types).to eq(%w[Company User]) }
+    it { expect(schema.actions).to eq([CedarPolicy::EntityUid.new("Action", "grant")]) }
+    it { is_expected.to have_attributes(warnings: []) }
+
+    it "is also named after Cedar's Rust API" do
+      expect(CedarPolicy::Schema.from_schema_fragments(fragments).actions).to eq(schema.actions)
+    end
+
+    context "when the fragments come in another order" do
+      let(:fragments) { [actions, entities] }
+
+      it { expect(schema.actions).to eq([CedarPolicy::EntityUid.new("Action", "grant")]) }
+    end
+
+    context "when no fragment declares a type one refers to" do
+      let(:fragments) { [actions] }
+
+      it { expect { schema }.to raise_error(CedarPolicy::SchemaError, /failed to resolve type: Reach/) }
+    end
+
+    context "when two fragments declare the same type" do
+      let(:fragments) { [entities, entities] }
+
+      it { expect { schema }.to raise_error(CedarPolicy::SchemaError, /duplicate (entity|common) type/) }
+    end
+
+    context "when a fragment warns" do
+      let(:shadowing) { CedarPolicy::SchemaFragment.new("entity decimal;") }
+      let(:fragments) { [entities, shadowing] }
+
+      it("reports no warnings, as Cedar joins them") { is_expected.to have_attributes(warnings: []) }
+
+      it "leaves the fragment to report its own" do
+        expect(shadowing.warnings).to contain_exactly(have_attributes(message: /`decimal` shadows a builtin/))
+      end
+    end
+
+    context "when a fragment is not a SchemaFragment" do
+      let(:fragments) { ["entity User;"] }
+
+      it { expect { schema }.to raise_error(TypeError, /into CedarPolicy::SchemaFragment/) }
+    end
+  end
+
   describe "the declarations" do
     subject(:schema) { CedarPolicy::Schema.new(text) }
 

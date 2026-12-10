@@ -260,6 +260,14 @@ Write a fragment back as Cedar text with `#to_cedar`, also named `#to_cedarschem
 fragment.to_cedar # => "@doc(\"Who works here\")\nnamespace Staff {\n..."
 ```
 
+Build a schema from the fragments with `CedarPolicy::Schema.from_fragments`, also named `.from_schema_fragments` after Cedar's Rust API. A type no fragment declares, or one declared twice, raises `CedarPolicy::SchemaError` when the schema is built. Cedar reports no warnings when it joins the fragments, so the schema's `#warnings` is empty; read each fragment's own by `#warnings`.
+
+```ruby
+entities = CedarPolicy::SchemaFragment.new(File.read("schema/entities.cedarschema"))
+actions = CedarPolicy::SchemaFragment.new(File.read("schema/actions.cedarschema"))
+schema = CedarPolicy::Schema.from_fragments([entities, actions])
+```
+
 ### Request
 
 Prepare the Entity's ID via `EntityUid` or an object with `#to_hash` method which returns a hash with `:type` and `:id` keys.

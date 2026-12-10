@@ -1,15 +1,16 @@
 use std::collections::{BTreeMap, BTreeSet};
 
-use cedar_policy::{EntityTypeName, EntityUid, Schema, SchemaWarning};
+use cedar_policy::{EntityTypeName, EntityUid, Schema, SchemaFragment, SchemaWarning};
 use magnus::{
     function, method,
     value::{Lazy, ReprValue},
-    Error, IntoValue, KwArgs, Module, Object, RArray, RClass, RModule, Ruby, Value,
+    Error, IntoValue, KwArgs, Module, Object, RArray, RClass, RModule, Ruby, TryConvert, Value,
 };
 
 use crate::{
     entity_uid::{to_euid_value, EntityUidWrapper},
     error::{ENTITIES_ERROR, SCHEMA_ERROR},
+    schema_fragment::RSchemaFragment,
     stack::with_parser_stack,
     utils::new_diagnostic,
     CEDAR_POLICY,
@@ -49,6 +50,22 @@ impl RSchema {
     // Cedar reports warnings only for the Cedar schema format.
     fn from_json(ruby: &Ruby, json: String) -> Result<Self, Error> {
         with_parser_stack(|| Schema::from_json_str(&json).map_err(|e| e.to_string()))
+            .map(|schema| Self {
+                schema,
+                warnings: Vec::new(),
+            })
+            .map_err(|message| Error::new(ruby.get_inner(&SCHEMA_ERROR), message))
+    }
+
+    /// The fragments may refer to the types one another declares. Cedar reports no warnings
+    /// when it joins them; each fragment reports its own.
+    fn from_fragments(ruby: &Ruby, fragments: RArray) -> Result<Self, Error> {
+        let fragments = fragments
+            .into_iter()
+            .map(|fragment| <&RSchemaFragment>::try_convert(fragment).map(SchemaFragment::from))
+            .collect::<Result<Vec<_>, _>>()?;
+
+        with_parser_stack(|| Schema::from_schema_fragments(fragments).map_err(|e| e.to_string()))
             .map(|schema| Self {
                 schema,
                 warnings: Vec::new(),
@@ -159,6 +176,12 @@ pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     let class = module.define_class("Schema", ruby.class_object())?;
     class.define_singleton_method("new", function!(RSchema::new, 1))?;
     class.define_singleton_method("from_json", function!(RSchema::from_json, 1))?;
+    class.define_singleton_method("from_fragments", function!(RSchema::from_fragments, 1))?;
+    // Also named after Cedar's Rust API.
+    class.define_singleton_method(
+        "from_schema_fragments",
+        function!(RSchema::from_fragments, 1),
+    )?;
     class.define_method("warnings", method!(RSchema::warnings, 0))?;
     class.define_method("actions", method!(RSchema::actions, 0))?;
     class.define_method("action_groups", method!(RSchema::action_groups, 0))?;

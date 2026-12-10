@@ -33,6 +33,12 @@ impl RSchemaFragment {
     }
 }
 
+impl From<&RSchemaFragment> for SchemaFragment {
+    fn from(fragment: &RSchemaFragment) -> Self {
+        fragment.fragment.clone()
+    }
+}
+
 pub fn init(ruby: &Ruby, module: &RModule) -> Result<(), Error> {
     let class = module.define_class("SchemaFragment", ruby.class_object())?;
     class.define_singleton_method("new", function!(RSchemaFragment::new, 1))?;
